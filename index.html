@@ -668,28 +668,36 @@
   }
 
   async function syncBootstrap() {
-    if (!isCloudEnabled()) {
-      setSyncLabel('Local Demo Mode');
-      return;
-    }
-    setSyncLabel('Syncing…');
-    try {
-      const url = state.config.apiUrl + '?action=bootstrap&days=90&passphrase=' + encodeURIComponent(state.config.passphrase);
-      const resp = await fetch(url);
-      const json = await resp.json();
-      if (!json.ok) throw new Error(json.error || 'Auth failed');
-      if (json.data.users && json.data.users.length) state.users = json.data.users;
-      if (json.data.foods && json.data.foods.length) state.foods = json.data.foods;
-      if (json.data.logs) state.logs = json.data.logs;
-      persistLocal();
-      setSyncLabel('Synced to Sheets');
-      renderAll();
-      showToast('Synced with Google Sheets');
-    } catch (err) {
-      setSyncLabel('Sync Error');
-      showToast('Could not connect: ' + (err.message || 'check URL & passphrase'));
+  if (!isCloudEnabled()) {
+    setSyncLabel('Local Demo Mode');
+    return;
+  }
+  setSyncLabel('Syncing…');
+  try {
+    const resp = await fetch(state.config.apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        action: 'bootstrap',
+        days: 90,
+        passphrase: state.config.passphrase
+      })
+    });
+    const json = await resp.json();
+    if (!json.ok) throw new Error(json.error || 'Auth failed');
+    if (json.data.users && json.data.users.length) state.users = json.data.users;
+    if (json.data.foods && json.data.foods.length) state.foods = json.data.foods;
+    if (json.data.logs) state.logs = json.data.logs;
+    persistLocal();
+    setSyncLabel('Synced to Sheets');
+    renderAll();
+    showToast('Synced with Google Sheets');
+  } catch (err) {
+    setSyncLabel('Sync Error');
+    showToast('Could not connect: ' + (err.message || 'check URL & passphrase'));
     }
   }
+
 
   /* -------------------- Rendering: Header & Diary -------------------- */
   function getActiveUser() {
