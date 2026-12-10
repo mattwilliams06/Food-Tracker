@@ -1,0 +1,1655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#1B6B4F">
+<link rel="manifest" href="./manifest.json">
+<title>Macro Journal — Household Nutrition Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root {
+    --emerald: #1B6B4F;
+    --emerald-dark: #114D38;
+    --terracotta: #C2592E;
+    --slate-blue: #3D5A73;
+    --ink: #131916;
+  }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: #F7F9F8;
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  .ring-progress {
+    transition: stroke-dashoffset 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .bar-fill {
+    transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #qr-reader video {
+    border-radius: 12px;
+    width: 100% !important;
+    object-fit: cover;
+  }
+</style>
+</head>
+<body class="min-h-screen pb-24 sm:pb-12">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200/80">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-[#1B6B4F] text-white flex items-center justify-center font-bold text-sm shrink-0">MJ</div>
+        <div class="hidden sm:block truncate">
+          <div class="text-sm font-semibold text-slate-900 leading-tight">Macro Journal</div>
+          <div id="sync-status-label" class="text-[11px] text-slate-500 leading-tight">Local Demo Mode</div>
+        </div>
+      </div>
+
+      <!-- Two-User Profile Switcher -->
+      <div class="inline-flex items-center bg-slate-100 p-1 rounded-full border border-slate-200/70" role="tablist" aria-label="Switch household profile">
+        <button id="switch-matt" type="button" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all bg-[#1B6B4F] text-white shadow-sm">Matt</button>
+        <button id="switch-partner" type="button" class="px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900">Partner</button>
+      </div>
+
+      <!-- View Tabs & Settings -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="nav-diary" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-50 text-[#114D38]">Diary</button>
+        <button id="nav-trends" type="button" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100">Trends</button>
+        <button id="btn-open-settings" type="button" aria-label="Settings" title="Settings &amp; Google Sheets Sync" class="p-2 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Container -->
+  <main class="max-w-5xl mx-auto px-4 sm:px-6 pt-6">
+
+    <!-- ==================== DIARY VIEW ==================== -->
+    <section id="view-diary">
+      <!-- Date & Quick Action Strip -->
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div class="flex items-center gap-2">
+          <button id="btn-prev-day" type="button" aria-label="Previous day" class="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+          </button>
+          <input id="date-picker" type="date" aria-label="Select date" class="h-9 px-3 rounded-lg bg-white border border-slate-200 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1B6B4F]/30">
+          <button id="btn-next-day" type="button" aria-label="Next day" class="w-9 h-9 rounded-lg bg-white border border-slate-200 flex items-center justify-center text-slate-600 hover:bg-slate-50">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+          <button id="btn-today" type="button" class="h-9 px-3 rounded-lg text-xs font-semibold text-[#114D38] bg-emerald-50 hover:bg-emerald-100">Today</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="btn-quick-describe" type="button" class="h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 inline-flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-[#1B6B4F]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-7 6l-2 2V6a2 2 0 012-2h12a2 2 0 012 2v10a2 2 0 01-2 2H6z"/></svg>
+            <span class="hidden sm:inline">Describe</span>
+          </button>
+          <button id="btn-quick-scan" type="button" class="h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 inline-flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-[#C2592E]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2m10 0h2a2 2 0 012 2v2m0 10v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 9v6m3-6v6m4-6v6m3-6v6"/></svg>
+            <span class="hidden sm:inline">Scan</span>
+          </button>
+          <button id="btn-quick-photo" type="button" class="h-10 px-3.5 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50 inline-flex items-center gap-1.5">
+            <svg class="w-4 h-4 text-[#3D5A73]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+            <span class="hidden sm:inline">Photo AI</span>
+          </button>
+          <button id="btn-open-log-modal" type="button" class="h-10 px-4 rounded-xl bg-[#1B6B4F] hover:bg-[#114D38] text-white text-sm font-semibold shadow-sm inline-flex items-center gap-1.5">
+            <span>+ Add Food</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary Row: Calorie Ring + Macro Bars -->
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 mb-6">
+        <!-- Calorie Ring Card -->
+        <div class="md:col-span-5 bg-white rounded-2xl border border-slate-200/80 p-6 flex flex-col items-center justify-center shadow-sm">
+          <div class="w-full flex items-center justify-between mb-2">
+            <h2 class="text-sm font-semibold text-slate-800">Daily Calories</h2>
+            <span id="profile-badge" class="text-xs font-medium text-[#114D38] bg-emerald-50 px-2.5 py-0.5 rounded-full">Matt</span>
+          </div>
+          <div class="relative w-44 h-44 flex items-center justify-center my-2">
+            <svg class="w-44 h-44 -rotate-90" viewBox="0 0 160 160">
+              <circle cx="80" cy="80" r="66" fill="none" stroke="#E8EEEB" stroke-width="14"/>
+              <circle id="calorie-ring-arc" class="ring-progress" cx="80" cy="80" r="66" fill="none" stroke="#1B6B4F" stroke-width="14" stroke-linecap="round" stroke-dasharray="414.69" stroke-dashoffset="414.69"/>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <div id="cal-consumed" class="text-3xl font-bold text-slate-900 tracking-tight">0</div>
+              <div id="cal-target-label" class="text-xs font-medium text-slate-500">/ 2,300 kcal</div>
+              <div id="cal-remaining" class="text-[11px] font-semibold text-[#114D38] mt-1">2,300 left</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Macro Progress Bars Card -->
+        <div class="md:col-span-7 bg-white rounded-2xl border border-slate-200/80 p-6 flex flex-col justify-between shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-sm font-semibold text-slate-800">Macronutrients</h2>
+            <span id="macro-split-summary" class="text-xs text-slate-500">0% P · 0% C · 0% F</span>
+          </div>
+          <div class="space-y-4">
+            <div>
+              <div class="flex justify-between text-xs sm:text-sm mb-1.5">
+                <span class="font-semibold text-slate-800">Protein</span>
+                <span id="macro-protein-text" class="font-medium text-slate-600">0g / 165g</span>
+              </div>
+              <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="macro-protein-bar" class="bar-fill h-full rounded-full bg-[#1B6B4F]" style="width:0%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs sm:text-sm mb-1.5">
+                <span class="font-semibold text-slate-800">Carbs</span>
+                <span id="macro-carbs-text" class="font-medium text-slate-600">0g / 230g</span>
+              </div>
+              <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="macro-carbs-bar" class="bar-fill h-full rounded-full bg-[#C2592E]" style="width:0%"></div>
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-xs sm:text-sm mb-1.5">
+                <span class="font-semibold text-slate-800">Fat</span>
+                <span id="macro-fat-text" class="font-medium text-slate-600">0g / 75g</span>
+              </div>
+              <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="macro-fat-bar" class="bar-fill h-full rounded-full bg-[#3D5A73]" style="width:0%"></div>
+              </div>
+            </div>
+            <div class="pt-1 border-t border-slate-100">
+              <div class="flex justify-between text-xs mb-1.5">
+                <span class="font-medium text-slate-600">Fiber</span>
+                <span id="macro-fiber-text" class="font-medium text-slate-500">0g / 35g</span>
+              </div>
+              <div class="h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                <div id="macro-fiber-bar" class="bar-fill h-full rounded-full bg-emerald-400" style="width:0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Logged Meals List -->
+      <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-800">Logged Meals</h2>
+          <span id="meal-count-label" class="text-xs text-slate-500">0 items</span>
+        </div>
+        <div id="meals-container" class="divide-y divide-slate-100"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TRENDS VIEW ==================== -->
+    <section id="view-trends" class="hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div>
+          <h1 class="text-xl font-bold text-slate-900">Nutrition Trends</h1>
+          <p id="trends-subtitle" class="text-xs sm:text-sm text-slate-500">Showing rolling adherence for Matt</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <div class="inline-flex bg-white border border-slate-200 p-1 rounded-xl">
+            <button id="range-7" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold bg-[#1B6B4F] text-white">7D</button>
+            <button id="range-30" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900">30D</button>
+            <button id="range-90" type="button" class="px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900">90D</button>
+          </div>
+          <button id="btn-export-csv" type="button" class="h-9 px-3 rounded-xl bg-white border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">Export CSV</button>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">Daily Avg Calories</div>
+          <div id="kpi-avg-kcal" class="text-2xl font-bold text-slate-900 mt-1">0 kcal</div>
+          <div id="kpi-goal-kcal" class="text-[11px] text-slate-500 mt-0.5">Goal: 2,300</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">Avg Protein</div>
+          <div id="kpi-avg-protein" class="text-2xl font-bold text-[#114D38] mt-1">0 g</div>
+          <div id="kpi-goal-protein" class="text-[11px] text-slate-500 mt-0.5">Goal: 165g</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">Days Within ±10%</div>
+          <div id="kpi-on-target" class="text-2xl font-bold text-slate-900 mt-1">0 / 0</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Calorie adherence</div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-sm">
+          <div class="text-xs font-medium text-slate-500">Logged Days</div>
+          <div id="kpi-logged-days" class="text-2xl font-bold text-slate-900 mt-1">0</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">In selected window</div>
+        </div>
+      </div>
+
+      <!-- Charts Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-slate-800">Daily Calorie Intake vs. Target</h2>
+            <span class="text-xs text-slate-500">kcal / day</span>
+          </div>
+          <div class="relative h-64">
+            <canvas id="chart-calories"></canvas>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200/80 p-5 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-sm font-semibold text-slate-800">Daily Macronutrient Breakdown</h2>
+            <span class="text-xs text-slate-500">grams / day</span>
+          </div>
+          <div class="relative h-64">
+            <canvas id="chart-macros"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== ADD FOOD MODAL ==================== -->
+  <div id="modal-log" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg sm:rounded-2xl rounded-t-2xl max-h-[92vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <h2 class="text-base font-bold text-slate-900">Add Food</h2>
+          <select id="log-meal-select" aria-label="Meal category" class="text-xs font-semibold bg-slate-100 border border-slate-200 rounded-lg px-2.5 py-1 text-slate-700">
+            <option value="Breakfast">Breakfast</option>
+            <option value="Lunch">Lunch</option>
+            <option value="Dinner">Dinner</option>
+            <option value="Snacks">Snacks</option>
+          </select>
+        </div>
+        <button id="btn-close-log-modal" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">✕</button>
+      </div>
+
+      <!-- Mode Tabs -->
+      <div class="grid grid-cols-4 border-b border-slate-100 bg-slate-50/70 px-2 pt-2 gap-1">
+        <button id="tab-describe" type="button" class="py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800">Describe</button>
+        <button id="tab-search" type="button" class="py-2 text-xs font-semibold border-b-2 border-[#1B6B4F] text-[#114D38]">Search &amp; Units</button>
+        <button id="tab-barcode" type="button" class="py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800">Barcode Scan</button>
+        <button id="tab-photo" type="button" class="py-2 text-xs font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800">Photo AI</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto flex-1 space-y-4">
+        <!-- TAB 0: DESCRIBE FOOD (NATURAL LANGUAGE) -->
+        <div id="panel-describe" class="hidden space-y-4">
+          <div class="space-y-2">
+            <label for="describe-food-input" class="block text-xs font-semibold text-slate-700">Describe what you ate (single item or full meal)</label>
+            <textarea id="describe-food-input" rows="2" placeholder="e.g., 150 grams of dark turkey meat, 1 medium sweet potato, and 1 tbsp olive oil" class="w-full p-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1B6B4F]/30"></textarea>
+            <div class="flex flex-wrap gap-1.5 text-xs">
+              <span class="text-slate-500 py-1">Try:</span>
+              <button id="btn-desc-ex-1" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">150g dark turkey meat</button>
+              <button id="btn-desc-ex-2" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">1 medium avocado &amp; 2 eggs</button>
+              <button id="btn-desc-ex-3" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">6 oz chicken, 1 cup brown rice</button>
+            </div>
+            <button id="btn-parse-describe" type="button" class="w-full h-10 rounded-xl bg-[#1B6B4F] hover:bg-[#114D38] text-white text-sm font-semibold">Look Up &amp; Parse Nutrition</button>
+          </div>
+          <div id="describe-status" class="text-xs font-medium text-slate-600"></div>
+          <div id="describe-items-list" class="space-y-2"></div>
+          <button id="btn-log-describe-items" type="button" class="hidden w-full h-10 rounded-xl bg-[#1B6B4F] hover:bg-[#114D38] text-white text-sm font-semibold">Add All Parsed Items to Meal</button>
+        </div>
+
+        <!-- TAB 1: SEARCH & UNITS -->
+        <div id="panel-search" class="space-y-4">
+          <div class="flex gap-2">
+            <input id="food-search-input" type="text" placeholder="Search avocado, chicken, eggs, oats..." class="flex-1 h-10 px-3.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-[#1B6B4F]/30">
+            <button id="btn-toggle-custom-food" type="button" class="px-3 h-10 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap">+ Custom</button>
+          </div>
+
+          <!-- Custom Food Inline Creator -->
+          <div id="custom-food-box" class="hidden p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
+            <div class="text-xs font-bold text-slate-700">New Custom Food (per 100g)</div>
+            <input id="cf-name" type="text" placeholder="Food name (e.g., Homemade Chili)" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm bg-white">
+            <div class="grid grid-cols-4 gap-2">
+              <input id="cf-kcal" type="number" min="0" step="1" placeholder="kcal" class="h-9 px-2.5 rounded-lg border border-slate-200 text-xs bg-white">
+              <input id="cf-p" type="number" min="0" step="0.1" placeholder="Prot g" class="h-9 px-2.5 rounded-lg border border-slate-200 text-xs bg-white">
+              <input id="cf-c" type="number" min="0" step="0.1" placeholder="Carb g" class="h-9 px-2.5 rounded-lg border border-slate-200 text-xs bg-white">
+              <input id="cf-f" type="number" min="0" step="0.1" placeholder="Fat g" class="h-9 px-2.5 rounded-lg border border-slate-200 text-xs bg-white">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="cf-unit-label" type="text" placeholder="Optional unit (e.g., 1 bowl)" class="h-9 px-2.5 rounded-lg border border-slate-200 text-xs bg-white">
+              <input id="cf-unit-grams" type="number" min="1" step="1" placeholder="Unit grams (e.g., 250)" class="h-9 px-2.5 rounded-lg border border-slate-200 text-xs bg-white">
+            </div>
+            <button id="btn-save-custom-food" type="button" class="w-full h-9 rounded-lg bg-[#1B6B4F] text-white text-xs font-semibold hover:bg-[#114D38]">Save to Household Catalog</button>
+          </div>
+
+          <!-- Search Results -->
+          <div id="search-results" class="max-h-44 overflow-y-auto divide-y divide-slate-100 border border-slate-200/80 rounded-xl"></div>
+
+          <!-- Selected Food Portion Scaler -->
+          <div id="selected-food-card" class="hidden p-4 rounded-xl bg-emerald-50/60 border border-emerald-200/80 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div id="sel-food-name" class="text-sm font-bold text-slate-900">Avocado, raw</div>
+                <div id="sel-food-meta" class="text-xs text-slate-500">USDA · 160 kcal / 100g</div>
+              </div>
+              <span id="sel-grams-badge" class="text-xs font-semibold text-[#114D38] bg-white px-2 py-0.5 rounded-md border border-emerald-200">150 g</span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <div class="flex items-center gap-1.5">
+                <button id="btn-qty-minus" type="button" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700 hover:bg-slate-50">−</button>
+                <input id="sel-qty-input" type="number" min="0.1" step="0.25" value="1" aria-label="Quantity" class="w-16 h-8 text-center rounded-lg border border-slate-200 bg-white text-sm font-semibold">
+                <button id="btn-qty-plus" type="button" class="w-8 h-8 rounded-lg bg-white border border-slate-200 font-bold text-slate-700 hover:bg-slate-50">+</button>
+              </div>
+              <div id="sel-unit-pills" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2 pt-2 border-t border-emerald-200/70 text-center">
+              <div class="bg-white rounded-lg p-2">
+                <div id="prev-kcal" class="text-sm font-bold text-slate-900">240</div>
+                <div class="text-[10px] text-slate-500">kcal</div>
+              </div>
+              <div class="bg-white rounded-lg p-2">
+                <div id="prev-p" class="text-sm font-bold text-[#114D38]">3g</div>
+                <div class="text-[10px] text-slate-500">Protein</div>
+              </div>
+              <div class="bg-white rounded-lg p-2">
+                <div id="prev-c" class="text-sm font-bold text-[#C2592E]">13g</div>
+                <div class="text-[10px] text-slate-500">Carbs</div>
+              </div>
+              <div class="bg-white rounded-lg p-2">
+                <div id="prev-f" class="text-sm font-bold text-[#3D5A73]">22g</div>
+                <div class="text-[10px] text-slate-500">Fat</div>
+              </div>
+            </div>
+
+            <button id="btn-confirm-log-food" type="button" class="w-full h-10 rounded-xl bg-[#1B6B4F] hover:bg-[#114D38] text-white text-sm font-semibold">Add to Meal</button>
+          </div>
+        </div>
+
+        <!-- TAB 2: BARCODE SCANNER -->
+        <div id="panel-barcode" class="hidden space-y-4">
+          <div class="flex items-center justify-between gap-2">
+            <button id="btn-start-scanner" type="button" class="flex-1 h-10 rounded-xl bg-[#1B6B4F] hover:bg-[#114D38] text-white text-sm font-semibold">Start Live Camera Scanner</button>
+            <button id="btn-stop-scanner" type="button" class="hidden h-10 px-4 rounded-xl bg-slate-200 text-slate-800 text-sm font-semibold">Stop</button>
+          </div>
+
+          <div id="qr-reader" class="w-full rounded-xl overflow-hidden bg-slate-100"></div>
+
+          <div class="flex gap-2">
+            <input id="manual-barcode-input" type="text" placeholder="Or enter UPC/EAN (e.g., 3017620422003)" class="flex-1 h-10 px-3 rounded-xl border border-slate-200 text-sm">
+            <button id="btn-lookup-barcode" type="button" class="px-4 h-10 rounded-xl bg-[#C2592E] hover:bg-[#9E4520] text-white text-sm font-semibold">Lookup</button>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <span class="text-slate-500 py-1">Try sample UPC:</span>
+            <button id="btn-sample-upc-1" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">Greek Yogurt</button>
+            <button id="btn-sample-upc-2" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">RXBAR</button>
+            <button id="btn-sample-upc-3" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">Nutella (Live OFF)</button>
+          </div>
+
+          <div id="barcode-status" class="text-xs text-slate-500"></div>
+        </div>
+
+        <!-- TAB 3: PHOTO AI -->
+        <div id="panel-photo" class="space-y-4">
+          <div class="border-2 border-dashed border-slate-200 rounded-2xl p-5 text-center space-y-3 bg-slate-50/60">
+            <div class="text-sm font-semibold text-slate-800">Snap or upload a meal photo</div>
+            <p class="text-xs text-slate-500">Compresses on-device and extracts editable gram estimates before logging. In Demo Mode, a sample salmon/rice/broccoli decomposition is simulated so you can test the review workflow.</p>
+            <div class="flex flex-wrap justify-center gap-2">
+              <label class="cursor-pointer inline-flex items-center gap-2 px-4 h-10 rounded-xl bg-[#3D5A73] hover:bg-[#2C4459] text-white text-sm font-semibold">
+                <span>Take / Choose Photo</span>
+                <input id="photo-file-input" type="file" accept="image/*" capture="environment" class="hidden">
+              </label>
+              <button id="btn-demo-photo" type="button" class="px-4 h-10 rounded-xl bg-white border border-slate-200 text-slate-700 text-sm font-semibold hover:bg-slate-50">Simulate Sample Plate</button>
+            </div>
+          </div>
+
+          <div id="photo-preview-wrap" class="hidden space-y-3">
+            <img id="photo-preview-img" src="" alt="Meal preview" class="w-full max-h-48 object-cover rounded-xl border border-slate-200 hidden">
+            <div id="photo-status" class="text-xs font-medium text-slate-600"></div>
+            <div id="photo-items-list" class="space-y-2"></div>
+            <button id="btn-log-photo-items" type="button" class="hidden w-full h-10 rounded-xl bg-[#1B6B4F] hover:bg-[#114D38] text-white text-sm font-semibold">Add All Verified Items to Meal</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS & SYNC MODAL ==================== -->
+  <div id="modal-settings" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg sm:rounded-2xl rounded-t-2xl max-h-[90vh] flex flex-col shadow-xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h2 class="text-base font-bold text-slate-900">Household Settings &amp; Google Sheets Sync</h2>
+        <button id="btn-close-settings" type="button" aria-label="Close" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">✕</button>
+      </div>
+      <div class="p-5 overflow-y-auto space-y-5">
+        <!-- Apps Script Connection -->
+        <div class="space-y-3">
+          <div class="text-xs font-bold uppercase tracking-wide text-slate-500">Google Apps Script Backend</div>
+          <div>
+            <label for="cfg-api-url" class="block text-xs font-medium text-slate-700 mb-1">Web App URL (ends with /exec)</label>
+            <input id="cfg-api-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm">
+          </div>
+          <div>
+            <label for="cfg-passphrase" class="block text-xs font-medium text-slate-700 mb-1">Household Passphrase (APP_PASSPHRASE)</label>
+            <input id="cfg-passphrase" type="password" placeholder="Enter your shared passphrase" class="w-full h-10 px-3 rounded-xl border border-slate-200 text-sm">
+          </div>
+          <div class="flex gap-2">
+            <button id="btn-save-sync" type="button" class="flex-1 h-10 rounded-xl bg-[#1B6B4F] hover:bg-[#114D38] text-white text-sm font-semibold">Save &amp; Sync Now</button>
+            <button id="btn-disconnect-sync" type="button" class="px-3 h-10 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Demo Mode</button>
+          </div>
+        </div>
+
+        <!-- Profile Targets -->
+        <div class="pt-4 border-t border-slate-100 space-y-3">
+          <div id="target-editor-heading" class="text-xs font-bold uppercase tracking-wide text-slate-500">Active Profile Targets (Matt)</div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="cfg-name" class="block text-xs text-slate-600 mb-1">Display Name</label>
+              <input id="cfg-name" type="text" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm">
+            </div>
+            <div>
+              <label for="cfg-kcal" class="block text-xs text-slate-600 mb-1">Calories (kcal)</label>
+              <input id="cfg-kcal" type="number" min="800" max="6000" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm">
+            </div>
+            <div>
+              <label for="cfg-protein" class="block text-xs text-slate-600 mb-1">Protein (g)</label>
+              <input id="cfg-protein" type="number" min="20" max="400" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm">
+            </div>
+            <div>
+              <label for="cfg-carbs" class="block text-xs text-slate-600 mb-1">Carbs (g)</label>
+              <input id="cfg-carbs" type="number" min="0" max="700" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm">
+            </div>
+            <div>
+              <label for="cfg-fat" class="block text-xs text-slate-600 mb-1">Fat (g)</label>
+              <input id="cfg-fat" type="number" min="15" max="250" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm">
+            </div>
+            <div>
+              <label for="cfg-fiber" class="block text-xs text-slate-600 mb-1">Fiber (g)</label>
+              <input id="cfg-fiber" type="number" min="0" max="120" class="w-full h-9 px-3 rounded-lg border border-slate-200 text-sm">
+            </div>
+          </div>
+          <button id="btn-save-targets" type="button" class="w-full h-10 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold">Update Profile Targets</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Banner -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-lg"></div>
+
+<script>
+(function() {
+  'use strict';
+
+  const OZ_TO_GRAMS = 28.3495;
+  const STORAGE_KEY = 'macro_journal_state_v1';
+  const CONFIG_KEY = 'macro_journal_cfg_v1';
+
+  /* -------------------- Built-in USDA Starter Catalog -------------------- */
+  const DEFAULT_USERS = [
+    { id: 'matt', display_name: 'Matt', kcal_target: 2300, protein_g: 165, carbs_g: 230, fat_g: 75, fiber_g: 35 },
+    { id: 'partner', display_name: 'Partner', kcal_target: 1900, protein_g: 130, carbs_g: 195, fat_g: 65, fiber_g: 30 }
+  ];
+
+  const DEFAULT_FOODS = [
+    { id: 'usda-avocado', name: 'Avocado, raw', brand: '', barcode: '', source: 'USDA', kcal_100g: 160, protein_100g: 2.0, carbs_100g: 8.5, fat_100g: 14.7, fiber_100g: 6.7, portions: [{ label: 'medium', gram_weight: 150 }, { label: 'half', gram_weight: 75 }] },
+    { id: 'usda-chicken', name: 'Chicken breast, grilled', brand: '', barcode: '', source: 'USDA', kcal_100g: 165, protein_100g: 31.0, carbs_100g: 0.0, fat_100g: 3.6, fiber_100g: 0.0, portions: [{ label: 'breast (6 oz)', gram_weight: 170 }] },
+    { id: 'usda-salmon', name: 'Atlantic salmon, baked', brand: '', barcode: '', source: 'USDA', kcal_100g: 206, protein_100g: 22.1, carbs_100g: 0.0, fat_100g: 12.4, fiber_100g: 0.0, portions: [{ label: 'fillet (5 oz)', gram_weight: 142 }] },
+    { id: 'usda-eggs', name: 'Whole egg, large', brand: '', barcode: '', source: 'USDA', kcal_100g: 143, protein_100g: 12.6, carbs_100g: 0.7, fat_100g: 9.5, fiber_100g: 0.0, portions: [{ label: 'large egg', gram_weight: 50 }] },
+    { id: 'usda-yogurt', name: 'Plain nonfat Greek yogurt', brand: 'Fage / Generic', barcode: '0689544080015', source: 'USDA', kcal_100g: 59, protein_100g: 10.2, carbs_100g: 3.6, fat_100g: 0.4, fiber_100g: 0.0, portions: [{ label: 'container (150g)', gram_weight: 150 }, { label: 'cup', gram_weight: 245 }] },
+    { id: 'usda-oats', name: 'Rolled oats, dry', brand: '', barcode: '', source: 'USDA', kcal_100g: 389, protein_100g: 16.9, carbs_100g: 66.3, fat_100g: 6.9, fiber_100g: 10.6, portions: [{ label: 'half cup', gram_weight: 40 }, { label: 'cup', gram_weight: 81 }] },
+    { id: 'usda-brown-rice', name: 'Brown rice, cooked', brand: '', barcode: '', source: 'USDA', kcal_100g: 123, protein_100g: 2.7, carbs_100g: 25.6, fat_100g: 1.0, fiber_100g: 1.6, portions: [{ label: 'cup', gram_weight: 195 }] },
+    { id: 'usda-sweet-potato', name: 'Sweet potato, baked', brand: '', barcode: '', source: 'USDA', kcal_100g: 90, protein_100g: 2.0, carbs_100g: 20.7, fat_100g: 0.1, fiber_100g: 3.3, portions: [{ label: 'medium', gram_weight: 114 }] },
+    { id: 'usda-broccoli', name: 'Broccoli, steamed', brand: '', barcode: '', source: 'USDA', kcal_100g: 35, protein_100g: 2.4, carbs_100g: 7.2, fat_100g: 0.4, fiber_100g: 3.3, portions: [{ label: 'cup', gram_weight: 156 }] },
+    { id: 'usda-sourdough', name: 'Sourdough bread', brand: '', barcode: '', source: 'USDA', kcal_100g: 274, protein_100g: 10.8, carbs_100g: 51.9, fat_100g: 2.1, fiber_100g: 2.4, portions: [{ label: 'slice', gram_weight: 50 }] },
+    { id: 'usda-banana', name: 'Banana, raw', brand: '', barcode: '', source: 'USDA', kcal_100g: 89, protein_100g: 1.1, carbs_100g: 22.8, fat_100g: 0.3, fiber_100g: 2.6, portions: [{ label: 'medium', gram_weight: 118 }] },
+    { id: 'usda-whey', name: 'Whey protein isolate', brand: '', barcode: '', source: 'USDA', kcal_100g: 375, protein_100g: 85.0, carbs_100g: 3.5, fat_100g: 1.5, fiber_100g: 0.0, portions: [{ label: 'scoop', gram_weight: 32 }] },
+    { id: 'usda-olive-oil', name: 'Extra virgin olive oil', brand: '', barcode: '', source: 'USDA', kcal_100g: 884, protein_100g: 0.0, carbs_100g: 0.0, fat_100g: 100.0, fiber_100g: 0.0, portions: [{ label: 'tbsp', gram_weight: 13.5 }] },
+    { id: 'usda-turkey-dark', name: 'Turkey, dark meat, roasted', brand: '', barcode: '', source: 'USDA', kcal_100g: 173, protein_100g: 27.7, carbs_100g: 0.0, fat_100g: 6.0, fiber_100g: 0.0, portions: [{ label: '3 oz serving', gram_weight: 85 }, { label: 'cup chopped', gram_weight: 140 }] },
+    { id: 'off-rxbar', name: 'RXBAR Chocolate Sea Salt', brand: 'RXBAR', barcode: '0857777004195', source: 'OpenFoodFacts', kcal_100g: 404, protein_100g: 23.1, carbs_100g: 44.2, fat_100g: 17.3, fiber_100g: 9.6, portions: [{ label: '1 bar (52g)', gram_weight: 52 }] }
+  ];
+
+  function isoDateOffset(daysAgo) {
+    const d = new Date();
+    d.setDate(d.getDate() - daysAgo);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return y + '-' + m + '-' + day;
+  }
+
+  function buildSeedLogs() {
+    const logs = [];
+    const today = isoDateOffset(0);
+    // Today for Matt
+    logs.push(
+      makeLog('matt', today, 'Breakfast', DEFAULT_FOODS[3], 3, 'large egg', 150),
+      makeLog('matt', today, 'Breakfast', DEFAULT_FOODS[9], 1, 'slice', 50),
+      makeLog('matt', today, 'Breakfast', DEFAULT_FOODS[0], 1, 'half', 75),
+      makeLog('matt', today, 'Lunch', DEFAULT_FOODS[1], 6, 'oz', Math.round(6 * OZ_TO_GRAMS)),
+      makeLog('matt', today, 'Lunch', DEFAULT_FOODS[6], 1, 'cup', 195),
+      makeLog('matt', today, 'Lunch', DEFAULT_FOODS[8], 1, 'cup', 156),
+      makeLog('matt', today, 'Snacks', DEFAULT_FOODS[4], 1, 'container (150g)', 150)
+    );
+    // Today for Partner
+    logs.push(
+      makeLog('partner', today, 'Breakfast', DEFAULT_FOODS[4], 1, 'cup', 245),
+      makeLog('partner', today, 'Breakfast', DEFAULT_FOODS[5], 1, 'half cup', 40),
+      makeLog('partner', today, 'Breakfast', DEFAULT_FOODS[10], 1, 'medium', 118),
+      makeLog('partner', today, 'Lunch', DEFAULT_FOODS[2], 1, 'fillet (5 oz)', 142),
+      makeLog('partner', today, 'Lunch', DEFAULT_FOODS[0], 1, 'half', 75),
+      makeLog('partner', today, 'Lunch', DEFAULT_FOODS[7], 1, 'medium', 114)
+    );
+    // Historical 14 days for trends
+    const mattSeries = [2180, 2340, 2410, 2260, 2110, 2390, 2290, 2210, 2350, 2280, 2420, 2190, 2310];
+    const partnerSeries = [1840, 1920, 1890, 1970, 1780, 1950, 1860, 1910, 1880, 1940, 1820, 1900, 1875];
+    for (let i = 1; i <= 13; i++) {
+      const dt = isoDateOffset(i);
+      const mk = mattSeries[i - 1];
+      logs.push({
+        id: 'seed-m-' + i, user_id: 'matt', food_id: 'summary', food_name: 'Daily meals (sample history)',
+        logged_date: dt, meal_type: 'Dinner', quantity: 1, unit_label: 'day', grams_total: 1200,
+        kcal: mk, protein_g: Math.round(mk * 0.29 / 4), carbs_g: Math.round(mk * 0.42 / 4),
+        fat_g: Math.round(mk * 0.29 / 9), fiber_g: 32, source: 'Sample'
+      });
+      const pk = partnerSeries[i - 1];
+      logs.push({
+        id: 'seed-p-' + i, user_id: 'partner', food_id: 'summary', food_name: 'Daily meals (sample history)',
+        logged_date: dt, meal_type: 'Dinner', quantity: 1, unit_label: 'day', grams_total: 1000,
+        kcal: pk, protein_g: Math.round(pk * 0.28 / 4), carbs_g: Math.round(pk * 0.43 / 4),
+        fat_g: Math.round(pk * 0.29 / 9), fiber_g: 29, source: 'Sample'
+      });
+    }
+    return logs;
+  }
+
+  function makeLog(userId, dateStr, mealType, food, qty, unitLabel, grams) {
+    const f = grams / 100;
+    return {
+      id: 'log-' + Math.random().toString(36).slice(2, 10),
+      user_id: userId,
+      food_id: food.id,
+      food_name: food.name,
+      logged_date: dateStr,
+      meal_type: mealType,
+      quantity: qty,
+      unit_label: unitLabel,
+      grams_total: Math.round(grams * 10) / 10,
+      kcal: Math.round(food.kcal_100g * f),
+      protein_g: Math.round(food.protein_100g * f * 10) / 10,
+      carbs_g: Math.round(food.carbs_100g * f * 10) / 10,
+      fat_g: Math.round(food.fat_100g * f * 10) / 10,
+      fiber_g: Math.round((food.fiber_100g || 0) * f * 10) / 10,
+      source: food.source || 'Manual',
+      created_at: new Date().toISOString()
+    };
+  }
+
+  /* -------------------- App State -------------------- */
+  const state = {
+    users: JSON.parse(JSON.stringify(DEFAULT_USERS)),
+    foods: JSON.parse(JSON.stringify(DEFAULT_FOODS)),
+    logs: buildSeedLogs(),
+    activeUserId: 'matt',
+    selectedDate: isoDateOffset(0),
+    activeView: 'diary',
+    trendRange: 7,
+    selectedFood: null,
+    selectedUnit: { label: 'g', gram_weight: 1 },
+    photoDraftItems: [],
+    describeDraftItems: [],
+    config: { apiUrl: '', passphrase: '' },
+    qrScanner: null,
+    charts: { calories: null, macros: null }
+  };
+
+  function loadPersisted() {
+    try {
+      const savedCfg = localStorage.getItem(CONFIG_KEY);
+      if (savedCfg) state.config = Object.assign(state.config, JSON.parse(savedCfg));
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed.users) && parsed.users.length >= 2) state.users = parsed.users;
+        if (Array.isArray(parsed.foods) && parsed.foods.length > 0) state.foods = parsed.foods;
+        if (Array.isArray(parsed.logs)) state.logs = parsed.logs;
+      }
+    } catch (err) {
+      // Ignore storage errors in restricted environments
+    }
+  }
+
+  function persistLocal() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        users: state.users,
+        foods: state.foods,
+        logs: state.logs
+      }));
+      localStorage.setItem(CONFIG_KEY, JSON.stringify(state.config));
+    } catch (err) {
+      // Ignore storage errors
+    }
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(function() { el.classList.add('hidden'); }, 2800);
+  }
+
+  function setSyncLabel(text) {
+    const el = document.getElementById('sync-status-label');
+    if (el) el.textContent = text;
+  }
+
+  /* -------------------- Apps Script Sync API -------------------- */
+  function isCloudEnabled() {
+    return Boolean(state.config.apiUrl && state.config.apiUrl.startsWith('https://') && state.config.passphrase);
+  }
+
+  async function apiPost(action, bodyObj) {
+    if (!isCloudEnabled()) return null;
+    setSyncLabel('Syncing…');
+    try {
+      const payload = Object.assign({ action: action, passphrase: state.config.passphrase }, bodyObj || {});
+      const resp = await fetch(state.config.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const json = await resp.json();
+      if (!json.ok) throw new Error(json.error || 'Sync failed');
+      setSyncLabel('Synced to Sheets');
+      return json.data;
+    } catch (err) {
+      setSyncLabel('Offline / Local Cache');
+      showToast('Sync issue: ' + (err.message || 'saved locally'));
+      return null;
+    }
+  }
+
+  async function syncBootstrap() {
+    if (!isCloudEnabled()) {
+      setSyncLabel('Local Demo Mode');
+      return;
+    }
+    setSyncLabel('Syncing…');
+    try {
+      const url = state.config.apiUrl + '?action=bootstrap&days=90&passphrase=' + encodeURIComponent(state.config.passphrase);
+      const resp = await fetch(url);
+      const json = await resp.json();
+      if (!json.ok) throw new Error(json.error || 'Auth failed');
+      if (json.data.users && json.data.users.length) state.users = json.data.users;
+      if (json.data.foods && json.data.foods.length) state.foods = json.data.foods;
+      if (json.data.logs) state.logs = json.data.logs;
+      persistLocal();
+      setSyncLabel('Synced to Sheets');
+      renderAll();
+      showToast('Synced with Google Sheets');
+    } catch (err) {
+      setSyncLabel('Sync Error');
+      showToast('Could not connect: ' + (err.message || 'check URL & passphrase'));
+    }
+  }
+
+  /* -------------------- Rendering: Header & Diary -------------------- */
+  function getActiveUser() {
+    return state.users.find(function(u) { return u.id === state.activeUserId; }) || state.users[0];
+  }
+
+  function renderHeader() {
+    const matt = state.users.find(function(u) { return u.id === 'matt'; }) || state.users[0];
+    const partner = state.users.find(function(u) { return u.id === 'partner'; }) || state.users[1];
+    const btnM = document.getElementById('switch-matt');
+    const btnP = document.getElementById('switch-partner');
+    btnM.textContent = matt.display_name;
+    btnP.textContent = partner.display_name;
+
+    if (state.activeUserId === 'matt') {
+      btnM.className = 'px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all bg-[#1B6B4F] text-white shadow-sm';
+      btnP.className = 'px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+    } else {
+      btnP.className = 'px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all bg-[#C2592E] text-white shadow-sm';
+      btnM.className = 'px-4 py-1.5 rounded-full text-xs sm:text-sm font-semibold transition-all text-slate-600 hover:text-slate-900';
+    }
+
+    const navD = document.getElementById('nav-diary');
+    const navT = document.getElementById('nav-trends');
+    if (state.activeView === 'diary') {
+      navD.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-50 text-[#114D38]';
+      navT.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100';
+      document.getElementById('view-diary').classList.remove('hidden');
+      document.getElementById('view-trends').classList.add('hidden');
+    } else {
+      navT.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold bg-emerald-50 text-[#114D38]';
+      navD.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:bg-slate-100';
+      document.getElementById('view-diary').classList.add('hidden');
+      document.getElementById('view-trends').classList.remove('hidden');
+    }
+  }
+
+  function renderDiary() {
+    const user = getActiveUser();
+    document.getElementById('date-picker').value = state.selectedDate;
+    document.getElementById('profile-badge').textContent = user.display_name;
+
+    const dayLogs = state.logs.filter(function(l) {
+      return l.user_id === user.id && l.logged_date === state.selectedDate;
+    });
+
+    const totals = dayLogs.reduce(function(acc, l) {
+      acc.kcal += Number(l.kcal || 0);
+      acc.p += Number(l.protein_g || 0);
+      acc.c += Number(l.carbs_g || 0);
+      acc.f += Number(l.fat_g || 0);
+      acc.fiber += Number(l.fiber_g || 0);
+      return acc;
+    }, { kcal: 0, p: 0, c: 0, f: 0, fiber: 0 });
+
+    const target = Math.max(Number(user.kcal_target || 2000), 1);
+    const pct = Math.min(totals.kcal / target, 1);
+    const circ = 2 * Math.PI * 66;
+    const arc = document.getElementById('calorie-ring-arc');
+    arc.style.strokeDashoffset = String(circ * (1 - pct));
+    arc.style.stroke = totals.kcal > target * 1.08 ? '#C2592E' : '#1B6B4F';
+
+    document.getElementById('cal-consumed').textContent = Math.round(totals.kcal).toLocaleString();
+    document.getElementById('cal-target-label').textContent = '/ ' + Math.round(target).toLocaleString() + ' kcal';
+    const rem = Math.round(target - totals.kcal);
+    const remEl = document.getElementById('cal-remaining');
+    remEl.textContent = rem >= 0 ? (rem.toLocaleString() + ' left') : (Math.abs(rem).toLocaleString() + ' over');
+    remEl.className = rem >= 0 ? 'text-xs font-semibold text-[#114D38] mt-1' : 'text-xs font-semibold text-[#C2592E] mt-1';
+
+    updateBar('protein', totals.p, user.protein_g || 150);
+    updateBar('carbs', totals.c, user.carbs_g || 200);
+    updateBar('fat', totals.f, user.fat_g || 70);
+    updateBar('fiber', totals.fiber, user.fiber_g || 30);
+
+    const macroKcal = totals.p * 4 + totals.c * 4 + totals.f * 9;
+    if (macroKcal > 0) {
+      const pp = Math.round((totals.p * 4 / macroKcal) * 100);
+      const cp = Math.round((totals.c * 4 / macroKcal) * 100);
+      const fp = Math.max(0, 100 - pp - cp);
+      document.getElementById('macro-split-summary').textContent = pp + '% P · ' + cp + '% C · ' + fp + '% F';
+    } else {
+      document.getElementById('macro-split-summary').textContent = '0% P · 0% C · 0% F';
+    }
+
+    document.getElementById('meal-count-label').textContent = dayLogs.length + (dayLogs.length === 1 ? ' item' : ' items');
+
+    const mealOrder = ['Breakfast', 'Lunch', 'Dinner', 'Snacks'];
+    const container = document.getElementById('meals-container');
+    container.innerHTML = '';
+
+    mealOrder.forEach(function(mealName) {
+      const items = dayLogs.filter(function(l) { return l.meal_type === mealName; });
+      const mealKcal = items.reduce(function(s, i) { return s + Number(i.kcal || 0); }, 0);
+      const section = document.createElement('div');
+      section.className = 'px-6 py-4';
+
+      const header = document.createElement('div');
+      header.className = 'flex items-center justify-between mb-2';
+      header.innerHTML = '<div class="flex items-center gap-2"><span class="text-sm font-bold text-slate-900">' + mealName + '</span><button type="button" data-add-meal="' + mealName + '" class="text-xs font-semibold text-[#114D38] hover:underline">+ Add</button></div><span class="text-xs font-semibold text-slate-600">' + Math.round(mealKcal) + ' kcal</span>';
+      section.appendChild(header);
+
+      if (items.length === 0) {
+        const empty = document.createElement('div');
+        empty.className = 'text-xs text-slate-400';
+        empty.textContent = 'Nothing logged yet';
+        section.appendChild(empty);
+      } else {
+        const list = document.createElement('div');
+        list.className = 'space-y-2';
+        items.forEach(function(item) {
+          const row = document.createElement('div');
+          row.className = 'flex items-center justify-between gap-3 py-1.5 text-sm';
+          const left = document.createElement('div');
+          left.className = 'min-w-0';
+          left.innerHTML = '<div class="font-medium text-slate-800 truncate">' + escapeHtml(item.food_name) + '</div>'
+            + '<div class="text-xs text-slate-500">' + item.quantity + ' ' + escapeHtml(item.unit_label) + ' (' + Math.round(item.grams_total) + 'g) · P ' + Math.round(item.protein_g) + 'g · C ' + Math.round(item.carbs_g) + 'g · F ' + Math.round(item.fat_g) + 'g</div>';
+          const right = document.createElement('div');
+          right.className = 'flex items-center gap-3 shrink-0';
+          right.innerHTML = '<span class="font-semibold text-slate-800">' + Math.round(item.kcal) + ' kcal</span>'
+            + '<button type="button" data-delete-log="' + escapeHtml(item.id) + '" aria-label="Delete entry" class="text-slate-400 hover:text-red-600 text-xs px-1.5 py-0.5 rounded">✕</button>';
+          row.appendChild(left);
+          row.appendChild(right);
+          list.appendChild(row);
+        });
+        section.appendChild(list);
+      }
+      container.appendChild(section);
+    });
+  }
+
+  function updateBar(key, value, goal) {
+    const g = Math.max(Number(goal || 1), 1);
+    const pct = Math.min((value / g) * 100, 100);
+    document.getElementById('macro-' + key + '-text').textContent = Math.round(value) + 'g / ' + Math.round(g) + 'g';
+    document.getElementById('macro-' + key + '-bar').style.width = pct.toFixed(1) + '%';
+  }
+
+  function escapeHtml(str) {
+    return String(str || '').replace(/[&<>"']/g, function(ch) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+    });
+  }
+
+  /* -------------------- Rendering: Trends & Charts -------------------- */
+  function renderTrends() {
+    const user = getActiveUser();
+    document.getElementById('trends-subtitle').textContent = 'Showing ' + state.trendRange + '-day nutrition history for ' + user.display_name;
+
+    [7, 30, 90].forEach(function(r) {
+      const btn = document.getElementById('range-' + r);
+      btn.className = state.trendRange === r
+        ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-[#1B6B4F] text-white'
+        : 'px-3 py-1 rounded-lg text-xs font-semibold text-slate-600 hover:text-slate-900';
+    });
+
+    const labels = [];
+    const kcalData = [];
+    const targetData = [];
+    const pData = [];
+    const cData = [];
+    const fData = [];
+
+    let loggedDays = 0;
+    let sumKcal = 0;
+    let sumP = 0;
+    let onTarget = 0;
+    const goal = Number(user.kcal_target || 2000);
+
+    for (let i = state.trendRange - 1; i >= 0; i--) {
+      const dt = isoDateOffset(i);
+      const dayLogs = state.logs.filter(function(l) { return l.user_id === user.id && l.logged_date === dt; });
+      const k = dayLogs.reduce(function(s, l) { return s + Number(l.kcal || 0); }, 0);
+      const p = dayLogs.reduce(function(s, l) { return s + Number(l.protein_g || 0); }, 0);
+      const c = dayLogs.reduce(function(s, l) { return s + Number(l.carbs_g || 0); }, 0);
+      const f = dayLogs.reduce(function(s, l) { return s + Number(l.fat_g || 0); }, 0);
+
+      labels.push(dt.slice(5));
+      kcalData.push(Math.round(k));
+      targetData.push(goal);
+      pData.push(Math.round(p));
+      cData.push(Math.round(c));
+      fData.push(Math.round(f));
+
+      if (k > 0) {
+        loggedDays++;
+        sumKcal += k;
+        sumP += p;
+        if (Math.abs(k - goal) <= goal * 0.1) onTarget++;
+      }
+    }
+
+    document.getElementById('kpi-avg-kcal').textContent = (loggedDays ? Math.round(sumKcal / loggedDays).toLocaleString() : '0') + ' kcal';
+    document.getElementById('kpi-goal-kcal').textContent = 'Goal: ' + goal.toLocaleString() + ' kcal';
+    document.getElementById('kpi-avg-protein').textContent = (loggedDays ? Math.round(sumP / loggedDays) : '0') + ' g';
+    document.getElementById('kpi-goal-protein').textContent = 'Goal: ' + Math.round(user.protein_g || 150) + 'g';
+    document.getElementById('kpi-on-target').textContent = onTarget + ' / ' + loggedDays;
+    document.getElementById('kpi-logged-days').textContent = String(loggedDays);
+
+    if (typeof Chart === 'undefined') return;
+
+    if (state.charts.calories) state.charts.calories.destroy();
+    if (state.charts.macros) state.charts.macros.destroy();
+
+    const calCtx = document.getElementById('chart-calories').getContext('2d');
+    state.charts.calories = new Chart(calCtx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            type: 'line',
+            label: 'Daily Target',
+            data: targetData,
+            borderColor: '#1B6B4F',
+            borderDash: [5, 5],
+            borderWidth: 2,
+            pointRadius: 0,
+            fill: false,
+            order: 0
+          },
+          {
+            type: 'bar',
+            label: 'Calories',
+            data: kcalData,
+            backgroundColor: '#94A3B8',
+            hoverBackgroundColor: '#1B6B4F',
+            borderRadius: 6,
+            order: 1
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+        scales: { y: { beginAtZero: true, grid: { color: '#F1F5F9' } }, x: { grid: { display: false } } }
+      }
+    });
+
+    const macCtx = document.getElementById('chart-macros').getContext('2d');
+    state.charts.macros = new Chart(macCtx, {
+      type: 'bar',
+      data: {
+        labels: labels,
+        datasets: [
+          { label: 'Protein (g)', data: pData, backgroundColor: '#1B6B4F', borderRadius: 3 },
+          { label: 'Carbs (g)', data: cData, backgroundColor: '#C2592E', borderRadius: 3 },
+          { label: 'Fat (g)', data: fData, backgroundColor: '#3D5A73', borderRadius: 3 }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: true, position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+        scales: {
+          x: { stacked: true, grid: { display: false } },
+          y: { stacked: true, beginAtZero: true, grid: { color: '#F1F5F9' } }
+        }
+      }
+    });
+  }
+
+  function renderAll() {
+    renderHeader();
+    if (state.activeView === 'diary') {
+      renderDiary();
+    } else {
+      renderTrends();
+    }
+  }
+
+  /* -------------------- Add Food Modal: Search & Unit Scaling -------------------- */
+  function openLogModal(initialTab, mealName) {
+    if (mealName) document.getElementById('log-meal-select').value = mealName;
+    document.getElementById('modal-log').classList.remove('hidden');
+    switchLogTab(initialTab || 'search');
+    renderSearchResults(document.getElementById('food-search-input').value);
+  }
+
+  function closeLogModal() {
+    stopBarcodeScanner();
+    document.getElementById('modal-log').classList.add('hidden');
+  }
+
+  function switchLogTab(tab) {
+    if (tab !== 'barcode') stopBarcodeScanner();
+    ['describe', 'search', 'barcode', 'photo'].forEach(function(t) {
+      const btn = document.getElementById('tab-' + t);
+      const panel = document.getElementById('panel-' + t);
+      if (t === tab) {
+        btn.className = 'py-2 text-xs sm:text-sm font-semibold border-b-2 border-[#1B6B4F] text-[#114D38]';
+        panel.classList.remove('hidden');
+      } else {
+        btn.className = 'py-2 text-xs sm:text-sm font-medium border-b-2 border-transparent text-slate-500 hover:text-slate-800';
+        panel.classList.add('hidden');
+      }
+    });
+  }
+
+  function renderSearchResults(query) {
+    const q = String(query || '').trim().toLowerCase();
+    const matches = state.foods.filter(function(f) {
+      return !q || f.name.toLowerCase().includes(q) || (f.brand || '').toLowerCase().includes(q);
+    }).slice(0, 12);
+
+    const box = document.getElementById('search-results');
+    box.innerHTML = '';
+    if (matches.length === 0) {
+      box.innerHTML = '<div class="p-3 text-xs text-slate-500">No local matches. Click <strong>+ Custom</strong> to add this food.</div>';
+      return;
+    }
+    matches.forEach(function(f) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'w-full text-left px-3.5 py-2.5 hover:bg-emerald-50/60 flex items-center justify-between gap-2';
+      btn.innerHTML = '<div class="min-w-0"><div class="text-sm font-medium text-slate-800 truncate">' + escapeHtml(f.name) + '</div><div class="text-[11px] text-slate-500">' + escapeHtml(f.source) + (f.brand ? ' · ' + escapeHtml(f.brand) : '') + '</div></div><span class="text-xs font-semibold text-slate-600 shrink-0">' + Math.round(f.kcal_100g) + ' kcal/100g</span>';
+      btn.addEventListener('click', function() { selectFoodForLogging(f); });
+      box.appendChild(btn);
+    });
+  }
+
+  function selectFoodForLogging(food) {
+    state.selectedFood = food;
+    const units = [].concat(food.portions || [], [{ label: 'oz', gram_weight: OZ_TO_GRAMS }, { label: 'g', gram_weight: 1 }]);
+    state.selectedUnit = units[0];
+    document.getElementById('sel-qty-input').value = state.selectedUnit.label === 'g' ? '100' : '1';
+    document.getElementById('sel-food-name').textContent = food.name;
+    document.getElementById('sel-food-meta').textContent = (food.source || 'Catalog') + ' · ' + Math.round(food.kcal_100g) + ' kcal / 100g';
+
+    const pills = document.getElementById('sel-unit-pills');
+    pills.innerHTML = '';
+    units.forEach(function(u) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.unitLabel = u.label;
+      b.textContent = u.label;
+      b.addEventListener('click', function() {
+        state.selectedUnit = u;
+        if (u.label === 'g' && Number(document.getElementById('sel-qty-input').value) <= 5) {
+          document.getElementById('sel-qty-input').value = '100';
+        } else if (u.label !== 'g' && Number(document.getElementById('sel-qty-input').value) >= 50) {
+          document.getElementById('sel-qty-input').value = '1';
+        }
+        updateSelectedFoodPreview();
+      });
+      pills.appendChild(b);
+    });
+
+    document.getElementById('selected-food-card').classList.remove('hidden');
+    updateSelectedFoodPreview();
+  }
+
+  function updateSelectedFoodPreview() {
+    const food = state.selectedFood;
+    if (!food) return;
+    const qty = Math.max(Number(document.getElementById('sel-qty-input').value) || 0, 0);
+    const grams = qty * state.selectedUnit.gram_weight;
+    const factor = grams / 100;
+
+    document.getElementById('sel-grams-badge').textContent = Math.round(grams) + ' g';
+    document.getElementById('prev-kcal').textContent = String(Math.round(food.kcal_100g * factor));
+    document.getElementById('prev-p').textContent = Math.round(food.protein_100g * factor) + 'g';
+    document.getElementById('prev-c').textContent = Math.round(food.carbs_100g * factor) + 'g';
+    document.getElementById('prev-f').textContent = Math.round(food.fat_100g * factor) + 'g';
+
+    const pills = document.querySelectorAll('#sel-unit-pills button');
+    pills.forEach(function(b) {
+      const active = b.dataset.unitLabel === state.selectedUnit.label;
+      b.className = active
+        ? 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#1B6B4F] text-white'
+        : 'px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-50';
+    });
+  }
+
+  async function commitLogEntry(entry) {
+    state.logs.push(entry);
+    persistLocal();
+    renderAll();
+    showToast('Added ' + entry.food_name + ' (' + entry.kcal + ' kcal)');
+    await apiPost('logFood', { log: entry });
+  }
+
+  /* -------------------- Barcode Scanner & Open Food Facts -------------------- */
+  function startBarcodeScanner() {
+    const status = document.getElementById('barcode-status');
+    if (typeof Html5Qrcode === 'undefined') {
+      status.textContent = 'Camera scanner library unavailable; enter a barcode manually below.';
+      return;
+    }
+    stopBarcodeScanner();
+    status.textContent = 'Requesting camera permission…';
+    try {
+      const scanner = new Html5Qrcode('qr-reader');
+      state.qrScanner = scanner;
+      document.getElementById('btn-stop-scanner').classList.remove('hidden');
+      scanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 240, height: 140 } },
+        function(decodedText) {
+          stopBarcodeScanner();
+          document.getElementById('manual-barcode-input').value = decodedText;
+          lookupBarcode(decodedText);
+        },
+        function() { /* scanning frames */ }
+      ).then(function() {
+        status.textContent = 'Point camera at a UPC or EAN barcode.';
+      }).catch(function(err) {
+        status.textContent = 'Camera unavailable in this preview (' + (err.message || 'permission denied') + '). Use manual UPC or sample buttons below.';
+        document.getElementById('btn-stop-scanner').classList.add('hidden');
+      });
+    } catch (err) {
+      status.textContent = 'Could not start camera; use manual UPC lookup below.';
+    }
+  }
+
+  function stopBarcodeScanner() {
+    if (state.qrScanner) {
+      try {
+        state.qrScanner.stop().then(function() { state.qrScanner.clear(); }).catch(function() {});
+      } catch (err) {}
+      state.qrScanner = null;
+    }
+    document.getElementById('btn-stop-scanner').classList.add('hidden');
+  }
+
+  async function lookupBarcode(code) {
+    const clean = String(code || '').trim();
+    const status = document.getElementById('barcode-status');
+    if (!clean) {
+      status.textContent = 'Enter a barcode number first.';
+      return;
+    }
+    // 1. Check local catalog cache first
+    const localMatch = state.foods.find(function(f) { return f.barcode === clean; });
+    if (localMatch) {
+      status.textContent = 'Found in household catalog: ' + localMatch.name;
+      switchLogTab('search');
+      selectFoodForLogging(localMatch);
+      return;
+    }
+    // 2. Query Open Food Facts directly from browser
+    status.textContent = 'Looking up ' + clean + ' on Open Food Facts…';
+    try {
+      const resp = await fetch('https://world.openfoodfacts.org/api/v2/product/' + encodeURIComponent(clean) + '.json?fields=product_name,brands,nutriments,serving_quantity,serving_size');
+      const json = await resp.json();
+      if (json && json.status === 1 && json.product) {
+        const p = json.product;
+        const n = p.nutriments || {};
+        const sg = Number(p.serving_quantity || 0);
+        const food = {
+          id: 'off-' + clean,
+          name: p.product_name || ('Product ' + clean),
+          brand: p.brands || '',
+          barcode: clean,
+          source: 'OpenFoodFacts',
+          kcal_100g: Number(n['energy-kcal_100g'] || 0),
+          protein_100g: Number(n['proteins_100g'] || 0),
+          carbs_100g: Number(n['carbohydrates_100g'] || 0),
+          fat_100g: Number(n['fat_100g'] || 0),
+          fiber_100g: Number(n['fiber_100g'] || 0),
+          portions: sg > 0 ? [{ label: p.serving_size || ('1 serving (' + sg + 'g)'), gram_weight: sg }] : []
+        };
+        state.foods.unshift(food);
+        persistLocal();
+        apiPost('saveFood', { food: food });
+        status.textContent = 'Matched: ' + food.name;
+        switchLogTab('search');
+        selectFoodForLogging(food);
+      } else {
+        status.textContent = 'Barcode ' + clean + ' not found. Switch to Search -> + Custom to add it once.';
+      }
+    } catch (err) {
+      status.textContent = 'Network lookup unavailable right now. Try one of the cached sample barcodes or + Custom.';
+    }
+  }
+
+  /* -------------------- Photo AI Capture & Editable Review -------------------- */
+  function compressImageToBase64(file) {
+    return new Promise(function(resolve, reject) {
+      const reader = new FileReader();
+      reader.onload = function(ev) {
+        const img = new Image();
+        img.onload = function() {
+          const maxW = 1024;
+          const scale = Math.min(1, maxW / img.width);
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          resolve({ dataUrl: dataUrl, base64: dataUrl.split(',')[1] });
+        };
+        img.onerror = reject;
+        img.src = ev.target.result;
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleMealPhotoFile(file) {
+    const wrap = document.getElementById('photo-preview-wrap');
+    const imgEl = document.getElementById('photo-preview-img');
+    const status = document.getElementById('photo-status');
+    wrap.classList.remove('hidden');
+    status.textContent = 'Compressing photo…';
+
+    try {
+      const compressed = await compressImageToBase64(file);
+      imgEl.src = compressed.dataUrl;
+      imgEl.classList.remove('hidden');
+
+      if (isCloudEnabled()) {
+        status.textContent = 'Analyzing meal with Gemini Vision…';
+        const res = await apiPost('analyzeMealPhoto', { imageBase64: compressed.base64, mimeType: 'image/jpeg' });
+        if (res && Array.isArray(res.items) && res.items.length > 0) {
+          state.photoDraftItems = res.items;
+          status.textContent = 'Review and adjust estimated gram weights before adding:';
+          renderPhotoDraftItems();
+          return;
+        }
+      }
+      // Demo fallback when not connected to Apps Script
+      status.textContent = 'Demo preview (connect Apps Script + GEMINI_API_KEY in Settings for live photo analysis). Adjust gram weights below:';
+      simulateSamplePlate(false);
+    } catch (err) {
+      status.textContent = 'Could not read image file.';
+    }
+  }
+
+  function simulateSamplePlate(hideImg) {
+    document.getElementById('photo-preview-wrap').classList.remove('hidden');
+    if (hideImg) {
+      document.getElementById('photo-preview-img').classList.add('hidden');
+      document.getElementById('photo-status').textContent = 'Simulated plate breakdown — edit any gram weight before logging:';
+    }
+    state.photoDraftItems = [
+      { name: 'Grilled Atlantic Salmon', estimated_grams: 150, kcal_100g: 206, protein_100g: 22.1, carbs_100g: 0, fat_100g: 12.4, fiber_100g: 0, confidence: 'High' },
+      { name: 'Cooked Brown Rice', estimated_grams: 110, kcal_100g: 123, protein_100g: 2.7, carbs_100g: 25.6, fat_100g: 1.0, fiber_100g: 1.6, confidence: 'Medium' },
+      { name: 'Steamed Broccoli', estimated_grams: 85, kcal_100g: 35, protein_100g: 2.4, carbs_100g: 7.2, fat_100g: 0.4, fiber_100g: 3.3, confidence: 'High' }
+    ];
+    renderPhotoDraftItems();
+  }
+
+  function renderPhotoDraftItems() {
+    const list = document.getElementById('photo-items-list');
+    const btn = document.getElementById('btn-log-photo-items');
+    list.innerHTML = '';
+    if (!state.photoDraftItems.length) {
+      btn.classList.add('hidden');
+      return;
+    }
+    btn.classList.remove('hidden');
+    state.photoDraftItems.forEach(function(item, idx) {
+      const f = Number(item.estimated_grams || 0) / 100;
+      const row = document.createElement('div');
+      row.className = 'p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-3';
+      row.innerHTML = '<div class="min-w-0"><div class="text-sm font-semibold text-slate-800 truncate">' + escapeHtml(item.name) + '</div>'
+        + '<div class="text-xs text-slate-500">' + Math.round(item.kcal_100g * f) + ' kcal · P ' + Math.round(item.protein_100g * f) + 'g · C ' + Math.round(item.carbs_100g * f) + 'g · F ' + Math.round(item.fat_100g * f) + 'g</div></div>'
+        + '<div class="flex items-center gap-1.5 shrink-0"><input type="number" min="1" step="5" value="' + Math.round(item.estimated_grams) + '" data-photo-idx="' + idx + '" class="w-16 h-8 px-2 text-right rounded-lg border border-slate-200 text-xs font-semibold"><span class="text-xs text-slate-500">g</span></div>';
+      list.appendChild(row);
+    });
+  }
+
+  /* -------------------- Natural-Language Describe Food -------------------- */
+  function parseLocalNaturalText(text) {
+    const unitToGrams = {
+      g: 1, gram: 1, grams: 1,
+      oz: OZ_TO_GRAMS, ounce: OZ_TO_GRAMS, ounces: OZ_TO_GRAMS,
+      lb: 453.592, lbs: 453.592, pound: 453.592, pounds: 453.592,
+      tbsp: 13.5, tablespoon: 13.5, tablespoons: 13.5,
+      tsp: 4.5, teaspoon: 4.5, teaspoons: 4.5,
+      cup: 180, cups: 180
+    };
+    const clauses = text.split(/,|\band\b|&|\+/i).map(function(s) { return s.trim(); }).filter(Boolean);
+    return clauses.map(function(clause) {
+      const m = clause.match(/^(\d+(?:\.\d+)?)\s*(grams?|g|ounces?|oz|lbs?|pounds?|cups?|tbsp|tablespoons?|tsp|teaspoons?|medium|large|small|half|slices?|scoops?|bars?|containers?|fillets?|breasts?)?\s*(?:of\s+)?(.+)$/i);
+      let qty = 1;
+      let rawUnit = 'serving';
+      let foodQuery = clause;
+      if (m) {
+        qty = Number(m[1]) || 1;
+        rawUnit = (m[2] || '').toLowerCase();
+        foodQuery = m[3].trim();
+      }
+      // Match against household USDA catalog by token overlap
+      const qTokens = foodQuery.toLowerCase().replace(/[^a-z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
+      let best = null;
+      let bestScore = 0;
+      state.foods.forEach(function(f) {
+        const hay = (f.name + ' ' + (f.brand || '')).toLowerCase();
+        let score = 0;
+        qTokens.forEach(function(tok) {
+          const stem = tok.replace(/s$/, '');
+          if (hay.includes(tok) || (stem.length >= 3 && hay.includes(stem))) score++;
+        });
+        if (score > bestScore) { bestScore = score; best = f; }
+      });
+
+      if (best && bestScore > 0) {
+        let grams = 100;
+        if (rawUnit && unitToGrams[rawUnit]) {
+          if (rawUnit.startsWith('cup')) {
+            const cupP = (best.portions || []).find(function(p) { return p.label.toLowerCase().includes('cup'); });
+            grams = qty * (cupP ? cupP.gram_weight : unitToGrams[rawUnit]);
+          } else {
+            grams = qty * unitToGrams[rawUnit];
+          }
+        } else if (rawUnit) {
+          const matchedP = (best.portions || []).find(function(p) { return p.label.toLowerCase().includes(rawUnit.replace(/s$/, '')); });
+          grams = qty * (matchedP ? matchedP.gram_weight : ((best.portions && best.portions[0]) ? best.portions[0].gram_weight : 100));
+        } else {
+          grams = qty * ((best.portions && best.portions[0]) ? best.portions[0].gram_weight : 100);
+        }
+        return {
+          name: best.name,
+          estimated_grams: Math.round(grams),
+          kcal_100g: best.kcal_100g,
+          protein_100g: best.protein_100g,
+          carbs_100g: best.carbs_100g,
+          fat_100g: best.fat_100g,
+          fiber_100g: best.fiber_100g || 0,
+          source: best.source || 'USDA'
+        };
+      }
+      return {
+        name: foodQuery,
+        usda_query: foodQuery,
+        estimated_grams: Math.round(qty * (unitToGrams[rawUnit] || 100)),
+        needsRemoteUSDA: true,
+        kcal_100g: 150, protein_100g: 10, carbs_100g: 15, fat_100g: 5, fiber_100g: 2,
+        source: 'Estimate'
+      };
+    });
+  }
+
+  async function runDescribeLookup() {
+    const text = document.getElementById('describe-food-input').value.trim();
+    const status = document.getElementById('describe-status');
+    if (!text) {
+      status.textContent = 'Type a food description first (e.g., "150 grams of dark turkey meat").';
+      return;
+    }
+    status.textContent = 'Parsing description and looking up USDA nutrition…';
+
+    if (isCloudEnabled()) {
+      const res = await apiPost('parseFoodText', { text: text });
+      if (res && Array.isArray(res.items) && res.items.length > 0) {
+        state.describeDraftItems = res.items;
+        status.textContent = 'Matched via Apps Script + USDA. Adjust gram weights if needed:';
+        renderDescribeDraftItems();
+        return;
+      }
+    }
+
+    // Local parser + optional live public USDA FoodData Central fallback for unknown foods
+    const parsed = parseLocalNaturalText(text);
+    for (let i = 0; i < parsed.length; i++) {
+      const item = parsed[i];
+      if (item.needsRemoteUSDA) {
+        try {
+          const resp = await fetch('https://api.nal.usda.gov/fdc/v1/foods/search?api_key=DEMO_KEY&pageSize=3&query=' + encodeURIComponent(item.usda_query));
+          const json = await resp.json();
+          if (json && Array.isArray(json.foods) && json.foods.length > 0) {
+            const top = json.foods[0];
+            const nmap = {};
+            (top.foodNutrients || []).forEach(function(n) { nmap[n.nutrientNumber] = Number(n.value || 0); });
+            item.name = top.description;
+            item.kcal_100g = nmap['208'] || item.kcal_100g;
+            item.protein_100g = nmap['203'] || item.protein_100g;
+            item.carbs_100g = nmap['205'] || item.carbs_100g;
+            item.fat_100g = nmap['204'] || item.fat_100g;
+            item.fiber_100g = nmap['291'] || 0;
+            item.source = 'USDA Live';
+          }
+        } catch (err) {
+          // Keep fallback estimate if offline
+        }
+      }
+    }
+    state.describeDraftItems = parsed;
+    status.textContent = 'Review parsed items and adjust gram weights before adding:';
+    renderDescribeDraftItems();
+  }
+
+  function renderDescribeDraftItems() {
+    const list = document.getElementById('describe-items-list');
+    const btn = document.getElementById('btn-log-describe-items');
+    list.innerHTML = '';
+    if (!state.describeDraftItems.length) {
+      btn.classList.add('hidden');
+      return;
+    }
+    btn.classList.remove('hidden');
+    state.describeDraftItems.forEach(function(item, idx) {
+      const f = Number(item.estimated_grams || 0) / 100;
+      const row = document.createElement('div');
+      row.className = 'p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between gap-3';
+      row.innerHTML = '<div class="min-w-0"><div class="flex items-center gap-1.5"><span class="text-sm font-semibold text-slate-800 truncate">' + escapeHtml(item.name) + '</span><span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-50 text-[#114D38] shrink-0">' + escapeHtml(item.source || 'USDA') + '</span></div>'
+        + '<div class="text-xs text-slate-500 mt-0.5">' + Math.round(item.kcal_100g * f) + ' kcal · P ' + Math.round(item.protein_100g * f) + 'g · C ' + Math.round(item.carbs_100g * f) + 'g · F ' + Math.round(item.fat_100g * f) + 'g</div></div>'
+        + '<div class="flex items-center gap-1.5 shrink-0"><input type="number" min="1" step="5" value="' + Math.round(item.estimated_grams) + '" data-desc-idx="' + idx + '" class="w-16 h-8 px-2 text-right rounded-lg border border-slate-200 text-xs font-semibold"><span class="text-xs text-slate-500">g</span></div>';
+      list.appendChild(row);
+    });
+  }
+
+  /* -------------------- CSV Export -------------------- */
+  function exportCSV() {
+    const user = getActiveUser();
+    const rows = [['date', 'user', 'meal', 'food', 'qty', 'unit', 'grams', 'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g']];
+    state.logs.filter(function(l) { return l.user_id === user.id; }).forEach(function(l) {
+      rows.push([
+        l.logged_date, user.display_name, l.meal_type,
+        '"' + String(l.food_name || '').replace(/"/g, '""') + '"',
+        l.quantity, l.unit_label, l.grams_total, l.kcal, l.protein_g, l.carbs_g, l.fat_g, l.fiber_g || 0
+      ]);
+    });
+    const csv = rows.map(function(r) { return r.join(','); }).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'macro-journal-' + user.id + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('Exported ' + user.display_name + ' CSV');
+  }
+
+  /* -------------------- Event Listeners -------------------- */
+  function bindEvents() {
+    document.getElementById('switch-matt').addEventListener('click', function() { state.activeUserId = 'matt'; renderAll(); });
+    document.getElementById('switch-partner').addEventListener('click', function() { state.activeUserId = 'partner'; renderAll(); });
+    document.getElementById('nav-diary').addEventListener('click', function() { state.activeView = 'diary'; renderAll(); });
+    document.getElementById('nav-trends').addEventListener('click', function() { state.activeView = 'trends'; renderAll(); });
+
+    document.getElementById('date-picker').addEventListener('change', function(e) {
+      if (e.target.value) { state.selectedDate = e.target.value; renderDiary(); }
+    });
+    document.getElementById('btn-prev-day').addEventListener('click', function() { shiftDate(-1); });
+    document.getElementById('btn-next-day').addEventListener('click', function() { shiftDate(1); });
+    document.getElementById('btn-today').addEventListener('click', function() { state.selectedDate = isoDateOffset(0); renderDiary(); });
+
+    document.getElementById('btn-open-log-modal').addEventListener('click', function() { openLogModal('search'); });
+    document.getElementById('btn-quick-describe').addEventListener('click', function() { openLogModal('describe'); });
+    document.getElementById('btn-quick-scan').addEventListener('click', function() { openLogModal('barcode'); });
+    document.getElementById('btn-quick-photo').addEventListener('click', function() { openLogModal('photo'); });
+    document.getElementById('btn-close-log-modal').addEventListener('click', closeLogModal);
+
+    document.getElementById('tab-describe').addEventListener('click', function() { switchLogTab('describe'); });
+    document.getElementById('tab-search').addEventListener('click', function() { switchLogTab('search'); });
+    document.getElementById('btn-parse-describe').addEventListener('click', runDescribeLookup);
+    document.getElementById('btn-desc-ex-1').addEventListener('click', function() { document.getElementById('describe-food-input').value = '150 grams of dark turkey meat'; runDescribeLookup(); });
+    document.getElementById('btn-desc-ex-2').addEventListener('click', function() { document.getElementById('describe-food-input').value = '1 medium avocado and 2 large eggs'; runDescribeLookup(); });
+    document.getElementById('btn-desc-ex-3').addEventListener('click', function() { document.getElementById('describe-food-input').value = '6 oz grilled chicken, 1 cup brown rice'; runDescribeLookup(); });
+    document.getElementById('describe-items-list').addEventListener('input', function(e) {
+      const idx = e.target.dataset.descIdx;
+      if (idx !== undefined) {
+        state.describeDraftItems[Number(idx)].estimated_grams = Math.max(Number(e.target.value) || 0, 0);
+        renderDescribeDraftItems();
+      }
+    });
+    document.getElementById('btn-log-describe-items').addEventListener('click', function() {
+      const meal = document.getElementById('log-meal-select').value;
+      state.describeDraftItems.forEach(function(item) {
+        const g = Math.max(Number(item.estimated_grams) || 0, 1);
+        const foodObj = { id: 'desc-' + Math.random().toString(36).slice(2, 8), name: item.name, kcal_100g: item.kcal_100g, protein_100g: item.protein_100g, carbs_100g: item.carbs_100g, fat_100g: item.fat_100g, fiber_100g: item.fiber_100g || 0, source: item.source || 'USDA' };
+        commitLogEntry(makeLog(state.activeUserId, state.selectedDate, meal, foodObj, Math.round(g), 'g', g));
+      });
+      closeLogModal();
+    });
+    document.getElementById('tab-barcode').addEventListener('click', function() { switchLogTab('barcode'); });
+    document.getElementById('tab-photo').addEventListener('click', function() { switchLogTab('photo'); });
+
+    document.getElementById('food-search-input').addEventListener('input', function(e) { renderSearchResults(e.target.value); });
+    document.getElementById('btn-toggle-custom-food').addEventListener('click', function() {
+      document.getElementById('custom-food-box').classList.toggle('hidden');
+    });
+    document.getElementById('btn-save-custom-food').addEventListener('click', function() {
+      const name = document.getElementById('cf-name').value.trim();
+      if (!name) { showToast('Enter a food name first'); return; }
+      const uLabel = document.getElementById('cf-unit-label').value.trim();
+      const uGrams = Number(document.getElementById('cf-unit-grams').value || 0);
+      const food = {
+        id: 'custom-' + Date.now(),
+        name: name,
+        brand: 'Household',
+        barcode: '',
+        source: 'Custom',
+        kcal_100g: Number(document.getElementById('cf-kcal').value || 0),
+        protein_100g: Number(document.getElementById('cf-p').value || 0),
+        carbs_100g: Number(document.getElementById('cf-c').value || 0),
+        fat_100g: Number(document.getElementById('cf-f').value || 0),
+        fiber_100g: 0,
+        portions: (uLabel && uGrams > 0) ? [{ label: uLabel, gram_weight: uGrams }] : []
+      };
+      state.foods.unshift(food);
+      persistLocal();
+      apiPost('saveFood', { food: food });
+      document.getElementById('custom-food-box').classList.add('hidden');
+      document.getElementById('cf-name').value = '';
+      renderSearchResults('');
+      selectFoodForLogging(food);
+      showToast('Saved ' + name);
+    });
+
+    document.getElementById('sel-qty-input').addEventListener('input', updateSelectedFoodPreview);
+    document.getElementById('btn-qty-minus').addEventListener('click', function() {
+      const inp = document.getElementById('sel-qty-input');
+      const step = state.selectedUnit.label === 'g' ? 10 : 0.5;
+      inp.value = String(Math.max(step, Number(inp.value || 1) - step));
+      updateSelectedFoodPreview();
+    });
+    document.getElementById('btn-qty-plus').addEventListener('click', function() {
+      const inp = document.getElementById('sel-qty-input');
+      const step = state.selectedUnit.label === 'g' ? 10 : 0.5;
+      inp.value = String(Number(inp.value || 0) + step);
+      updateSelectedFoodPreview();
+    });
+    document.getElementById('btn-confirm-log-food').addEventListener('click', function() {
+      if (!state.selectedFood) return;
+      const qty = Math.max(Number(document.getElementById('sel-qty-input').value) || 0, 0.01);
+      const grams = qty * state.selectedUnit.gram_weight;
+      const meal = document.getElementById('log-meal-select').value;
+      const entry = makeLog(state.activeUserId, state.selectedDate, meal, state.selectedFood, qty, state.selectedUnit.label, grams);
+      commitLogEntry(entry);
+      closeLogModal();
+    });
+
+    // Delegate meal add / delete clicks
+    document.getElementById('meals-container').addEventListener('click', function(e) {
+      const addBtn = e.target.closest('[data-add-meal]');
+      if (addBtn) { openLogModal('search', addBtn.dataset.addMeal); return; }
+      const delBtn = e.target.closest('[data-delete-log]');
+      if (delBtn) {
+        const id = delBtn.dataset.deleteLog;
+        state.logs = state.logs.filter(function(l) { return l.id !== id; });
+        persistLocal();
+        renderDiary();
+        showToast('Entry removed');
+        apiPost('deleteLog', { logId: id });
+      }
+    });
+
+    // Barcode controls
+    document.getElementById('btn-start-scanner').addEventListener('click', startBarcodeScanner);
+    document.getElementById('btn-stop-scanner').addEventListener('click', stopBarcodeScanner);
+    document.getElementById('btn-lookup-barcode').addEventListener('click', function() {
+      lookupBarcode(document.getElementById('manual-barcode-input').value);
+    });
+    document.getElementById('btn-sample-upc-1').addEventListener('click', function() { lookupBarcode('0689544080015'); });
+    document.getElementById('btn-sample-upc-2').addEventListener('click', function() { lookupBarcode('0857777004195'); });
+    document.getElementById('btn-sample-upc-3').addEventListener('click', function() { lookupBarcode('3017620422003'); });
+
+    // Photo AI controls
+    document.getElementById('photo-file-input').addEventListener('change', function(e) {
+      if (e.target.files && e.target.files[0]) handleMealPhotoFile(e.target.files[0]);
+    });
+    document.getElementById('btn-demo-photo').addEventListener('click', function() { simulateSamplePlate(true); });
+    document.getElementById('photo-items-list').addEventListener('input', function(e) {
+      const idx = e.target.dataset.photoIdx;
+      if (idx !== undefined) {
+        state.photoDraftItems[Number(idx)].estimated_grams = Math.max(Number(e.target.value) || 0, 0);
+        renderPhotoDraftItems();
+      }
+    });
+    document.getElementById('btn-log-photo-items').addEventListener('click', function() {
+      const meal = document.getElementById('log-meal-select').value;
+      state.photoDraftItems.forEach(function(item) {
+        const g = Math.max(Number(item.estimated_grams) || 0, 1);
+        const foodObj = {
+          id: 'photo-' + Math.random().toString(36).slice(2, 8),
+          name: item.name,
+          kcal_100g: item.kcal_100g,
+          protein_100g: item.protein_100g,
+          carbs_100g: item.carbs_100g,
+          fat_100g: item.fat_100g,
+          fiber_100g: item.fiber_100g || 0,
+          source: 'PhotoAI'
+        };
+        commitLogEntry(makeLog(state.activeUserId, state.selectedDate, meal, foodObj, Math.round(g), 'g', g));
+      });
+      closeLogModal();
+    });
+
+    // Trends controls
+    [7, 30, 90].forEach(function(r) {
+      document.getElementById('range-' + r).addEventListener('click', function() {
+        state.trendRange = r;
+        renderTrends();
+      });
+    });
+    document.getElementById('btn-export-csv').addEventListener('click', exportCSV);
+
+    // Settings modal
+    document.getElementById('btn-open-settings').addEventListener('click', function() {
+      const user = getActiveUser();
+      document.getElementById('cfg-api-url').value = state.config.apiUrl || '';
+      document.getElementById('cfg-passphrase').value = state.config.passphrase || '';
+      document.getElementById('target-editor-heading').textContent = 'Active Profile Targets (' + user.display_name + ')';
+      document.getElementById('cfg-name').value = user.display_name;
+      document.getElementById('cfg-kcal').value = user.kcal_target;
+      document.getElementById('cfg-protein').value = user.protein_g;
+      document.getElementById('cfg-carbs').value = user.carbs_g;
+      document.getElementById('cfg-fat').value = user.fat_g;
+      document.getElementById('cfg-fiber').value = user.fiber_g || 30;
+      document.getElementById('modal-settings').classList.remove('hidden');
+    });
+    document.getElementById('btn-close-settings').addEventListener('click', function() {
+      document.getElementById('modal-settings').classList.add('hidden');
+    });
+    document.getElementById('btn-save-sync').addEventListener('click', function() {
+      state.config.apiUrl = document.getElementById('cfg-api-url').value.trim();
+      state.config.passphrase = document.getElementById('cfg-passphrase').value.trim();
+      persistLocal();
+      document.getElementById('modal-settings').classList.add('hidden');
+      syncBootstrap();
+    });
+    document.getElementById('btn-disconnect-sync').addEventListener('click', function() {
+      state.config.apiUrl = '';
+      state.config.passphrase = '';
+      persistLocal();
+      setSyncLabel('Local Demo Mode');
+      document.getElementById('modal-settings').classList.add('hidden');
+      showToast('Switched to Local Demo Mode');
+    });
+    document.getElementById('btn-save-targets').addEventListener('click', function() {
+      const user = getActiveUser();
+      user.display_name = document.getElementById('cfg-name').value.trim() || user.display_name;
+      user.kcal_target = Math.max(Number(document.getElementById('cfg-kcal').value) || 2000, 800);
+      user.protein_g = Math.max(Number(document.getElementById('cfg-protein').value) || 140, 20);
+      user.carbs_g = Math.max(Number(document.getElementById('cfg-carbs').value) || 200, 0);
+      user.fat_g = Math.max(Number(document.getElementById('cfg-fat').value) || 65, 15);
+      user.fiber_g = Math.max(Number(document.getElementById('cfg-fiber').value) || 30, 0);
+      persistLocal();
+      apiPost('updateUser', { user: user });
+      document.getElementById('modal-settings').classList.add('hidden');
+      renderAll();
+      showToast('Updated targets for ' + user.display_name);
+    });
+  }
+
+  function shiftDate(delta) {
+    const parts = state.selectedDate.split('-').map(Number);
+    const d = new Date(parts[0], parts[1] - 1, parts[2]);
+    d.setDate(d.getDate() + delta);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    state.selectedDate = y + '-' + m + '-' + day;
+    renderDiary();
+  }
+
+  /* -------------------- Init -------------------- */
+  loadPersisted();
+  bindEvents();
+  renderAll();
+  if (isCloudEnabled()) syncBootstrap();
+})();
+</script>
+</body>
+</html>

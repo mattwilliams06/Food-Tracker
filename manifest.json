@@ -1,0 +1,10 @@
+{
+  "name": "Macro Journal — Household Nutrition Tracker",
+  "short_name": "Macro Journal",
+  "description": "Private two-person calorie and macro tracker with USDA unit scaling, live barcode scanning, and editable photo-AI logging.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#1B6B4F",
+  "orientation": "portrait-primary"
+}
